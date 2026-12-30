@@ -5,21 +5,33 @@
 DWORD GetPIDFromProcessName(const wchar_t* ProcName) 
 {
 	HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, NULL);
+
+	PROCESSENTRY32W ProcEntry = {};
+	ProcEntry.dwSize = sizeof(PROCESSENTRY32W);
+
+	Process32FirstW(hSnapshot, &ProcEntry);
+	while (wcscmp(ProcEntry.szExeFile, ProcName) != 0)
+	{
+		if (!Process32NextW(hSnapshot, &ProcEntry))
+			break;
+	}
+
+	CloseHandle(hSnapshot);
+	return ProcEntry.th32ProcessID;
 }
 
 int main() 
 {
-	//DWORD processId = 0;
-	//HWND hwnd = FindWindowA(NULL, "Target Window Title"); // Replace with the actual window title
-	//if (hwnd) {
-	//	GetWindowThreadProcessId(hwnd, &processId);
-	//	std::cout << "Process ID: " << processId << std::endl;
-	//}
-	//else {
-	//	std::cout << "Window not found!" << std::endl;
-	//}
-	//return 0;
 	DWORD Pid = GetPIDFromProcessName(L"ac_client.exe");
-	printf("Hello, World!\n");
+
+	HANDLE hProcess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, Pid);
+
+	DWORD AmountAmmo = 1000;
+	SIZE_T BytesWritten = 0;
+	WriteProcessMemory(hProcess, (DWORD*)0x00883890, &AmountAmmo, sizeof(DWORD), nullptr); // 0x00883890 is the address of the ammo variable in the game's memory
+
+	CloseHandle(hProcess);
+
+	printf("Process ID: %i", Pid);
 	return 0;
 }

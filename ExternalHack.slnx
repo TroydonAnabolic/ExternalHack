@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="ExternalHack/ExternalHack.vcxproj" />
+  <Project Path="ExternalHack/ExternalHack.vcxproj" Id="93d70147-cc19-4ddb-8eed-bd43585f9c5b" />
 </Solution>

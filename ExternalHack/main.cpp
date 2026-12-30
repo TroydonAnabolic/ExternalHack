@@ -4,10 +4,11 @@
 
 DWORD GetPIDFromProcessName(const wchar_t* ProcName) 
 {
-	CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, NULL);
+	HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, NULL);
 }
 
-int main() {
+int main() 
+{
 	//DWORD processId = 0;
 	//HWND hwnd = FindWindowA(NULL, "Target Window Title"); // Replace with the actual window title
 	//if (hwnd) {

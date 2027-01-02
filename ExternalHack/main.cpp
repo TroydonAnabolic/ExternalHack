@@ -34,7 +34,7 @@ DWORD GetPIDFromProcessName(const wchar_t* ProcName)
 	return ProcEntry.th32ProcessID;
 }
 
-DWORD GetBaseAddressFromProcessPid(DWORD Pid, const wchar_t* ModName)
+MODULEENTRY32W GetBaseAddressFromProcessPid(DWORD Pid, const wchar_t* ModName)
 {
 	HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, Pid);
 	MODULEENTRY32W ModEntry = {};
@@ -48,7 +48,8 @@ DWORD GetBaseAddressFromProcessPid(DWORD Pid, const wchar_t* ModName)
 	}
 
 	CloseHandle(hSnapshot);
-	return (DWORD)ModEntry.modBaseAddr;
+
+	return ModEntry;
 }
 
 void ChangeBytesOfProcess(HANDLE ProcessHandle, DWORD BaseAddress, std::vector<BYTE> NewBytes)
@@ -59,25 +60,55 @@ void ChangeBytesOfProcess(HANDLE ProcessHandle, DWORD BaseAddress, std::vector<B
 		WriteProcessMemory(ProcessHandle, (LPVOID)BaseAddress, &NewBytes.at(0), NewBytes.size(), nullptr);
 		VirtualProtectEx(ProcessHandle, (LPVOID)BaseAddress, NewBytes.size(), OldProtect, &OldProtect);
 	}
+}
 
+DWORD FindSignature(HANDLE ProcessHandle, DWORD BaseAddress, DWORD Size, std::vector<BYTE> Signature)
+{
+	DWORD OldProtect = 0;
+	BYTE Buffer = 0;
 
+	for (unsigned int i = 0; i < Size; i++)
+	{
+		for (unsigned int j = 0; j < Signature.size(); j++)
+		{
+			VirtualProtectEx(ProcessHandle, (LPVOID)(BaseAddress + i + j), sizeof(BYTE), PAGE_EXECUTE_READWRITE, &OldProtect);
+			ReadProcessMemory(ProcessHandle, (LPCVOID)(BaseAddress + i + j), &Buffer, sizeof(BYTE), nullptr);
+			VirtualProtectEx(ProcessHandle, (LPVOID)(BaseAddress + i + j), sizeof(BYTE), OldProtect, &OldProtect);
+
+			if (Buffer == Signature[j] || Signature[j] == 0x00)
+			{
+				if (j == Signature.size() - 1)
+				{
+					return BaseAddress + i;
+				}
+				continue;
+			}
+			break;
+		}
+	}
+	
+	return 0;
 }
 
 int main() 
 {
 	DWORD Pid = GetPIDFromProcessName(L"ac_client.exe");
-	DWORD BaseAddr = GetBaseAddressFromProcessPid(Pid, L"ac_client.exe");
+	MODULEENTRY32W BaseMod = GetBaseAddressFromProcessPid(Pid, L"ac_client.exe");
 
 	HANDLE hProcess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, Pid);
 
-	// 0x00883890 is the address of the ammo variable in the game's memory
+	// 0x00883890 is the address of the ammo variable in the game's memory, WriteProcessMemory increase the ammo to 1000
 	// DWORD AmountAmmo = 1000;
 	// SIZE_T BytesWritten = 0;
 	// WriteProcessMemory(hProcess, (DWORD*)0x00883890, &AmountAmmo, sizeof(DWORD), nullptr); 
 
 	// DWORD localPlayerAddress = ReadMultiLevelPointer<DWORD>(hProcess, BaseAddr + 0x0017F110, { 0x0, 0x0 });
 
-	ChangeBytesOfProcess(hProcess, BaseAddr + 0xC73EF , { 0xFF, 0x00 }); 
+	// Increase Ammo per shot
+	// ChangeBytesOfProcess(hProcess, BaseAddr + 0xC73EF , { 0xFF, 0x00 }); 
+	// ChangeBytesOfProcess(hProcess, (DWORD)BaseMod.modBaseAddr + 0xC73EF, { 0xFF, 0x00 });
+
+	DWORD AmmoDecrementAddress = FindSignature(hProcess, (DWORD)BaseMod.modBaseAddr, BaseMod.modBaseSize, { 0xFF, 0x08, 0x8D, 0x44 });
 
 	CloseHandle(hProcess); 
 

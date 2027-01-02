@@ -62,6 +62,12 @@ void ChangeBytesOfProcess(HANDLE ProcessHandle, DWORD BaseAddress, std::vector<B
 	}
 }
 
+void NopBytesOfProcess(HANDLE ProcessHandle, DWORD BaseAddress, SIZE_T Length)
+{
+	std::vector<BYTE> NopBytes(Length, 0x90);
+	ChangeBytesOfProcess(ProcessHandle, BaseAddress, NopBytes);
+}
+
 DWORD FindSignature(HANDLE ProcessHandle, DWORD BaseAddress, DWORD Size, std::vector<BYTE> Signature)
 {
 	DWORD OldProtect = 0;
@@ -108,7 +114,10 @@ int main()
 	// ChangeBytesOfProcess(hProcess, BaseAddr + 0xC73EF , { 0xFF, 0x00 }); 
 	// ChangeBytesOfProcess(hProcess, (DWORD)BaseMod.modBaseAddr + 0xC73EF, { 0xFF, 0x00 });
 
-	DWORD AmmoDecrementAddress = FindSignature(hProcess, (DWORD)BaseMod.modBaseAddr, BaseMod.modBaseSize, { 0xFF, 0x08, 0x8D, 0x44 });
+	//DWORD AmmoDecrementAddress = FindSignature(hProcess, (DWORD)BaseMod.modBaseAddr, BaseMod.modBaseSize, { 0xFF, 0x08, 0x8D, 0x44 });
+
+	// Infinite Ammo
+	NopBytesOfProcess(hProcess, (DWORD)BaseMod.modBaseAddr + 0xC73EF, 2);
 
 	CloseHandle(hProcess); 
 
